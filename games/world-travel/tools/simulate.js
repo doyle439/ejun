@@ -1,67 +1,64 @@
 // 밸런스 시뮬레이션: index.html 안의 규칙 엔진을 그대로 꺼내 여러 판을 자동으로 돌린다.
-// 사용법: node games/world-travel/tools/simulate.js [판 수] [미션 성공률]
+// 사용법: node games/world-travel/tools/simulate.js [판 수]
 const fs = require('fs');
 const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const src = html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
-const E = new Function(src + '\nreturn {NODES, CARDS, newPlayer, takeTurn, posOf};')();
+const E = new Function(src + '\nreturn {NODES, CARDS, newPlayer, takeTurn, posOf, placeStart, HEAD_START};')();
 
-const GAMES = +process.argv[2] || 20000;
-const MISSION_OK = process.argv[3] !== undefined ? +process.argv[3] : 0.75;
+const GAMES = +process.argv[2] || 10000;
+const MISSION_OK = 0.75, CH_USE = 0.4, CH_OK = 0.6;
+// 한 차례에 걸리는 시간(초) 가정: 주사위 연출·말 이동·도착 장면을 보며 이야기하는 속도
+const T = { turn: 20, extraRoll: 6, mission: 25, card: 30, fork: 8, skip: 5, scene: 6, step: 0.3 };
 
-// 한 차례에 걸리는 시간(초) 가정: 아이 둘이 화면을 보며 말하고 노는 속도
-const T = { turn: 20, extraRoll: 6, mission: 30, card: 35, fork: 10, skip: 5, step: 0.3 };
-
-async function simulate(policy){
-  const res = { wins:[0,0], turns:[], secs:[], land:{}, pathWin:{mountain:0, sea:0}, pathCount:{mountain:0, sea:0}, skips:[] };
+async function simulate({players = 2, diff = 'normal', team = false, policy = () => Math.random() < .5 ? 'alps' : 'boracay'}){
+  const r = { wins: Array(players).fill(0), teamWins: [0, 0], turns: [], secs: [] };
   for(let i = 0; i < GAMES; i++){
-    let secs = 0, skips = 0;
+    let secs = 0;
     const h = {
       roll(p, kind){ if(kind !== 'normal') secs += T.extraRoll; return 1 + Math.floor(Math.random() * 6); },
+      challenge(){ if(Math.random() >= CH_USE) return null; secs += T.mission; return Math.random() < CH_OK; },
       choosePath(p){ secs += T.fork; return policy(p); },
       judge(){ secs += T.mission; return Math.random() < MISSION_OK; },
       drawCard(){ secs += T.card - T.mission; return E.CARDS[Math.floor(Math.random() * E.CARDS.length)]; },
       step(){ secs += T.step; },
-      say(p, text, emoji, kind){ if(kind === 'rest'){ secs += T.skip; skips++; } },
+      arrive(){ secs += T.scene; },
+      say(p, text, emoji, kind){ if(kind === 'rest') secs += T.skip; },
     };
-    const g = { players: [E.newPlayer('A','',''), E.newPlayer('B','','')], h };
+    const g = { players: Array.from({length: players}, (_, k) => E.newPlayer('P' + k, '', '', {team: team ? k % 2 : null})), opts: {diff, team}, h };
+    g.players.forEach((p, k) => E.placeStart(p, (E.HEAD_START[players] || [])[k] || 0));
     let cur = 0, n = 0;
     while(true){
       const p = g.players[cur];
       if(p.skip === 0) secs += T.turn;
       await E.takeTurn(g, p);
       n++;
-      const pos = E.posOf(p); res.land[pos] = (res.land[pos] || 0) + 1;
       if(p.done) break;
-      if(n > 2000) throw new Error('무한 루프?');
-      cur = 1 - cur;
+      if(n > 5000) throw new Error('무한 루프?');
+      cur = (cur + 1) % players;
     }
-    const w = g.players[cur];
-    res.wins[cur]++;
-    res.turns.push(n); res.secs.push(secs); res.skips.push(skips);
-    for(const p of g.players) if(p.path) res.pathCount[p.path]++;
-    if(w.path) res.pathWin[w.path]++;
+    r.wins[cur]++; if(team) r.teamWins[cur % 2]++;
+    r.turns.push(n); r.secs.push(secs);
   }
-  return res;
+  return r;
 }
 const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
 const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(q * (s.length - 1))]; };
+const fmt = r => { const m = r.secs.map(s => s / 60); return `평균 ${avg(m).toFixed(1)}분 (10~90%: ${pct(m,.1).toFixed(1)}~${pct(m,.9).toFixed(1)}분)`; };
 
 (async () => {
-  const r = await simulate(() => Math.random() < 0.5 ? 'alps' : 'boracay');
-  const mins = r.secs.map(s => s / 60);
-  console.log(`판 수 ${GAMES}, 미션 성공률 ${MISSION_OK}`);
-  console.log(`한 판 차례 수(두 사람 합): 평균 ${avg(r.turns).toFixed(1)}  (10%~90%: ${pct(r.turns,.1)}~${pct(r.turns,.9)})`);
-  console.log(`예상 플레이 시간: 평균 ${avg(mins).toFixed(1)}분  (10%~90%: ${pct(mins,.1).toFixed(1)}~${pct(mins,.9).toFixed(1)}분)`);
-  console.log(`쉬는 차례 수(한 판): 평균 ${avg(r.skips).toFixed(1)}`);
-  console.log(`먼저 하는 사람 승률: ${(100 * r.wins[0] / GAMES).toFixed(1)}%`);
-  const wr = k => (100 * r.pathWin[k] / r.pathCount[k] * 2).toFixed(1);
-  // 산길만 vs 바다길만 두 사람이 다르게 갔을 때 승률
-  const m = await simulate(p => p.name === 'A' ? 'alps' : 'boracay');
-  const s = await simulate(p => p.name === 'A' ? 'boracay' : 'alps');
-  const mountainWin = (m.wins[0] + s.wins[1]) / (2 * GAMES);
-  console.log(`산길 vs 바다길 맞대결에서 산길 승률: ${(100 * mountainWin).toFixed(1)}%`);
-  const top = Object.entries(r.land).sort((a, b) => b[1] - a[1]).slice(0, 8)
-    .map(([id, c]) => `${E.NODES[id].name} ${(100 * c / r.turns.reduce((a,b)=>a+b,0)).toFixed(1)}%`);
-  console.log('차례가 끝날 때 가장 자주 서 있는 칸:', top.join(', '));
+  console.log(`판 수 ${GAMES}, 미션 성공 ${MISSION_OK}, 도전 미션 사용 ${CH_USE}·성공 ${CH_OK}`);
+  for(const diff of ['easy', 'normal', 'hard']){
+    const r = await simulate({players: 2, diff});
+    console.log(`2명 ${diff}: ${fmt(r)}, 먼저 하는 사람 승률 ${(100 * r.wins[0] / GAMES).toFixed(1)}%`);
+  }
+  for(const players of [3, 4]){
+    const r = await simulate({players});
+    console.log(`${players}명 normal: ${fmt(r)}, 자리별 승률 ${r.wins.map(w => (100 * w / GAMES).toFixed(0) + '%').join(' / ')}`);
+  }
+  const t = await simulate({players: 4, team: true});
+  console.log(`4명 2:2 팀전: ${fmt(t)}, 팀 승률 해님 ${(100 * t.teamWins[0] / GAMES).toFixed(1)}% / 달님 ${(100 * t.teamWins[1] / GAMES).toFixed(1)}%`);
+  const m = await simulate({players: 2, policy: p => p.name === 'P0' ? 'alps' : 'boracay'});
+  const s = await simulate({players: 2, policy: p => p.name === 'P0' ? 'boracay' : 'alps'});
+  console.log(`산길 vs 바다길 맞대결 산길 승률: ${(100 * (m.wins[0] + s.wins[1]) / (2 * GAMES)).toFixed(1)}%`);
 })();
