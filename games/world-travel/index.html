@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>세계 여행 보드게임</title>
+<style>
+:root{
+  --bg:#FFF8EC; --ink:#2B2D42; --muted:#6B6F80; --card:#FFFFFF;
+  --p1:#E63946; --p2:#1D6FD8; --accent:#FF9F1C;
+  --fwd:#3BB273; --back:#E15554; --mission:#F2C14E; --rest:#8E7DC9;
+  --watch:#4D9DE0; --weather:#2EC4B6; --card-sp:#F7807B; --hotel:#F49AC2;
+  --ice:#9AD1F5; --fork:#FF9F1C; --home:#FFD166;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;border:none;border-radius:16px;min-height:48px;padding:10px 18px;font-weight:800;color:var(--ink);background:#fff;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+button:focus-visible{outline:4px solid #222;outline-offset:2px}
+.screen{display:none;min-height:100%}
+.screen.on{display:flex}
+/* 시작 화면 */
+#setup{flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+#setup h1{font-size:clamp(28px,7vw,48px);margin:0}
+#setup .globe{font-size:72px;line-height:1}
+.pick{background:var(--card);border-radius:20px;padding:14px 16px;box-shadow:0 4px 14px rgba(0,0,0,.08);width:min(520px,100%)}
+.pick h2{margin:0 0 8px;font-size:20px}
+.pick .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.pick .row button{font-size:30px;width:56px;height:56px;padding:0}
+.pick .row button.sel{outline:5px solid currentColor}
+.pick[data-p="0"]{color:var(--p1)} .pick[data-p="1"]{color:var(--p2)}
+.pick input{margin-top:10px;font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid #ddd;width:100%;color:var(--ink);text-align:center}
+.big{font-size:24px;padding:14px 34px;background:var(--accent);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+.links{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+/* 게임 화면 */
+#game{flex-direction:column;gap:8px;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#boardWrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+#board{width:100%;height:auto;max-height:calc(100vh - 250px);display:block}
+#panel{background:var(--card);border-radius:20px;padding:12px;box-shadow:0 4px 14px rgba(0,0,0,.08);display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+#turnBadge{grid-column:1/-1;display:flex;gap:10px;align-items:center;font-size:20px;font-weight:900}
+#turnBadge .who{padding:6px 14px;border-radius:999px;color:#fff}
+#status{display:flex;gap:6px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+#dieBox{width:84px;height:84px;display:flex;align-items:center;justify-content:center}
+#msg{font-size:18px;font-weight:700;line-height:1.35;min-height:2.7em}
+#actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+#actions .small{flex:1}
+#mainBtn{flex:1 1 100%;font-size:22px;background:var(--accent);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+#mainBtn:disabled{background:#ccc;cursor:default}
+.small{font-size:15px;min-height:44px;padding:8px 12px}
+@media (min-aspect-ratio:4/3) and (min-width:800px){
+  #game{flex-direction:row}
+  #board{max-height:calc(100vh - 16px)}
+  #panel{width:330px;align-self:center;grid-template-columns:1fr}
+  #dieBox{margin:auto}
+}
+/* 칸 */
+.tile rect.base{stroke:#fff;stroke-width:4}
+.tile{cursor:pointer}
+.tile text{pointer-events:none}
+.tile .lbl{font-size:15px;font-weight:800;fill:#2B2D42}
+.tile .badge{font-size:15px;font-weight:900;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:3px}
+.tok{transition:transform .28s ease}
+.tok.cur circle{stroke:#222;stroke-width:5}
+@media (prefers-reduced-motion:reduce){.tok{transition:none}.confetti{display:none}}
+/* 모달 */
+#modal{position:fixed;inset:0;background:rgba(30,30,50,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+#modal.on{display:flex}
+#modalBox{background:#fff;border-radius:24px;padding:22px;max-width:460px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3);max-height:90vh;overflow:auto}
+#modalBox .em{font-size:64px;line-height:1.1}
+#modalBox h3{font-size:26px;margin:6px 0}
+#modalBox p{font-size:19px;line-height:1.5;margin:8px 0}
+#modalBox .who{font-size:15px;color:var(--muted)}
+#modalBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+#modalBtns button{font-size:20px;flex:1;min-width:130px}
+.ok{background:var(--fwd)!important;color:#fff!important}
+.no{background:#eee!important}
+.rules{text-align:left!important}
+.rules h4{margin:12px 0 4px;font-size:17px}
+.rules ul{margin:0;padding-left:20px;font-size:15px;line-height:1.55}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:11}
+.confetti i{position:absolute;top:-20px;width:10px;height:16px;border-radius:3px;animation:fall 2.6s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+.rolling{animation:shake .15s linear infinite}
+</style>
+</head>
+<body>
+
+<section id="setup" class="screen on">
+  <div class="globe">🌏</div>
+  <h1>세계 여행 보드게임</h1>
+  <div style="font-size:18px;color:var(--muted)">집에서 출발해 세계를 한 바퀴! 먼저 집에 오면 이겨요.</div>
+  <div class="pick" data-p="0"><h2>1번 여행자</h2><div class="row"></div><input maxlength="8" placeholder="이름 (안 써도 돼요)"></div>
+  <div class="pick" data-p="1"><h2>2번 여행자</h2><div class="row"></div><input maxlength="8" placeholder="이름 (안 써도 돼요)"></div>
+  <button class="big" id="startBtn">🧳 출발!</button>
+  <div class="links">
+    <button class="small" id="resumeBtn" style="display:none">⏯️ 이어하기</button>
+    <button class="small" id="rulesBtn0">📖 규칙 보기</button>
+  </div>
+</section>
+
+<section id="game" class="screen">
+  <div id="boardWrap"><svg id="board" viewBox="-10 -10 1320 1020" role="img" aria-label="세계 여행 보드판"></svg></div>
+  <div id="panel">
+    <div id="turnBadge"><span class="who" id="whoPill">1번</span><span id="turnText">차례</span></div>
+    <div id="dieBox" aria-live="polite"></div>
+    <div><div id="msg" aria-live="polite">주사위를 굴려요!</div><div id="status"></div></div>
+    <div id="actions">
+      <button id="mainBtn">🎲 주사위 굴리기</button>
+      <button class="small" id="rulesBtn">📖</button>
+      <button class="small" id="soundBtn" aria-label="소리 켜기/끄기">🔊</button>
+      <button class="small" id="homeBtn" aria-label="처음 화면">🏠</button>
+    </div>
+  </div>
+</section>
+
+<div id="modal" role="dialog" aria-modal="true"><div id="modalBox"><div class="em" id="mEm"></div><div class="who" id="mWho"></div><h3 id="mTitle"></h3><div id="mBody"></div><div id="modalBtns"></div></div></div>
+
+<!-- ===================== 게임 규칙 엔진 (화면과 시뮬레이션이 함께 씀) ===================== -->
+<script id="engine">
+// 칸 종류: home 집, fork 갈림길, fwd 앞으로, back 뒤로, mission 명소 미션, restMission 쉬는 명소(미션 성공하면 안 쉼),
+// rest 한 번 쉬기, hotel 호텔, kia 기아 야구장, sports 스포츠 관람, weather 날씨 주사위, alaska 이글루, card 보너스 미션 카드
+// [id, x, y, 이름, 그림, 종류, 숫자, 미션]
+const BOARD_W = 13, BOARD_H = 10;
+const NODE_LIST = [
+  // 한국 → 일본 → 필리핀
+  ['home',0,9,'우리 집','🏠','home'],
+  ['gyeongbok',1,9,'경복궁','🏯','mission',1,'임금님처럼 "여봐라~" 하고 크게 외치기'],
+  ['train1',2,9,'기차','🚆','fwd',2],
+  ['pyeongchang',3,9,'평창','⛷️','mission',1,'스키 타는 흉내 내며 "슝~" 5초'],
+  ['seorak',4,9,'설악산','⛰️','mission',1,'산꼭대기에서 "야호~" 3번 외치기'],
+  ['shower1',5,9,'소나기','🌧️','back',1],
+  ['kia',6,9,'기아 챔피언스 필드','⚾','kia'],
+  ['baemsagol',7,9,'뱀사골','🏞️','restMission',0,'계곡물 소리 "졸졸졸~" 3번 흉내 내기'],
+  ['food1',8,9,'떡볶이 맛집','🍢','fwd',1],
+  ['train7',9,9,'기차','🚆','fwd',2],
+  ['plane1',10,9,'비행기','✈️','fwd',5],
+  ['asian',11,9,'아시안 게임','🏅','sports'],
+  ['tangerine',12,9,'제주 귤 따기','🍊','mission',2,'귤 따는 흉내 내며 "하나, 둘, 셋, 넷, 다섯!" 귤 5개 따기'],
+  ['hallasan',12,8,'한라산','🌋','mission',1,'산 이름 3개 말하기'],
+  ['hotel',12,7,'제주 호텔','🏨','hotel'],
+  ['ship1',12,6,'배','🚢','fwd',3],
+  ['tokyotower',12,5,'도쿄타워','🗼','mission',1,'도쿄타워처럼 두 팔을 머리 위로 뾰족하게 모으고 5초'],
+  ['sushi',12,4,'도쿄 초밥','🍣','rest'],
+  ['card0',12,3,'보너스 카드','🃏','card'],
+  ['chocolate',12,2,'초콜릿 힐','🍫','mission',1,'초콜릿이 들어간 간식 2개 말하기'],
+  ['fork',12,1,'갈림길','🔀','fork'],
+  // 산길 (유럽)
+  ['alps',12,0,'알프스 목장','🐄','mission',1,'소처럼 "음매~" 3번 울기'],
+  ['alpski',11,0,'알프스 스키','🎿','fwd',2],
+  ['treasure',10,0,'보물상자','🎁','fwd',1],
+  ['matterhorn',9,0,'마테호른','🏔️','mission',1,'두 손을 머리 위로 모아 뾰족한 산 모양으로 5초 버티기'],
+  ['avalanche',8,0,'눈사태','❄️','back',2],
+  ['lauter',7,0,'라우터브루넨','💦','restMission',0,'폭포 소리 "쏴아~" 5초 흉내 내기'],
+  ['card2',6,0,'보너스 카드','🃏','card'],
+  ['plitvice',5,0,'플리트비체','🦆','mission',1,'주변에서 파란색 물건 3개 찾아 말하기'],
+  ['card6',4,0,'보너스 카드','🃏','card'],
+  ['paris',3,0,'파리 에펠탑','🥖','rest'],
+  ['train2',2,0,'기차','🚆','fwd',2],
+  ['plane3',1,0,'비행기','✈️','fwd',5],
+  // 바다길 (태평양)
+  ['boracay',11,1,'보라카이','🏖️','mission',1,'모래사장을 걷듯 제자리 뛰기 5번'],
+  ['w1',10,1,'날씨','🌦️','weather'],
+  ['mango',9,1,'망고 맛집','🥭','fwd',1],
+  ['w2',8,1,'날씨','🌦️','weather'],
+  ['maldives',7,1,'몰디브','🐠','restMission',0,'바다 생물 5개 말하기'],
+  ['w3',6,1,'날씨','🌦️','weather'],
+  ['hawaii',5,1,'하와이','🌺','mission',1,'훌라 춤 5초 추기'],
+  ['w5',4,1,'날씨','🌦️','weather'],
+  ['card1',3,1,'보너스 카드','🃏','card'],
+  ['w4',2,1,'날씨','🌦️','weather'],
+  // 미국 → 캐나다 → 알래스카
+  ['liberty',1,1,'자유의 여신상','🗽','mission',1,'한 손을 번쩍 들고 횃불 든 여신상처럼 5초'],
+  ['homerun',0,1,'뉴욕 홈런','💥','fwd',3],
+  ['food2',0,2,'핫도그 맛집','🌭','fwd',1],
+  ['wbc',0,3,'WBC','🧢','sports'],
+  ['lost0',1,3,'길 잃음','🧭','back',2],
+  ['shower2',2,3,'소나기','🌧️','back',1],
+  ['card3',3,3,'보너스 카드','🃏','card'],
+  ['shower6',4,3,'소나기','🌧️','back',1],
+  ['epl',5,3,'프리미어 리그','⚽','sports'],
+  ['food3',6,3,'팬케이크 맛집','🥞','fwd',1],
+  ['card7',7,3,'보너스 카드','🃏','card'],
+  ['aurora',8,3,'캐나다 오로라','🌌','rest'],
+  ['lost1',9,3,'길 잃음','🧭','back',2],
+  ['train4',10,3,'기차','🚆','fwd',2],
+  ['alaska',11,3,'알래스카 이글루','🧊','alaska'],
+  ['ship3',11,4,'배','🚢','fwd',3],
+  // 다시 아시아로, 집으로
+  ['olympic',11,5,'올림픽','🥇','sports'],
+  ['shower3',10,5,'소나기','🌧️','back',1],
+  ['train8',9,5,'기차','🚆','fwd',2],
+  ['card4',8,5,'보너스 카드','🃏','card'],
+  ['food4',7,5,'라멘 맛집','🍜','fwd',1],
+  ['lost2',6,5,'길 잃음','🧭','back',2],
+  ['shower5',5,5,'소나기','🌧️','back',1],
+  ['hotel2',4,5,'공항 호텔','🏨','hotel'],
+  ['plane2',3,5,'비행기','✈️','fwd',5],
+  ['food6',2,5,'불고기 맛집','🥩','fwd',1],
+  ['shower4',1,5,'소나기','🌧️','back',1],
+  ['food5',0,5,'김치찌개 맛집','🍲','fwd',1],
+  ['train6',0,6,'기차','🚆','fwd',2],
+  ['lost3',0,7,'길 잃음','🧭','back',2],
+  ['card5',0,8,'보너스 카드','🃏','card'],
+];
+const NODES = {};
+NODE_LIST.forEach(([id,x,y,name,emoji,kind,val,mission]) => { NODES[id] = {id,x,y,name,emoji,kind,val:val||0,mission,next:[]}; });
+function linkSeq(ids){ for(let i=0;i<ids.length-1;i++) NODES[ids[i]].next.push(ids[i+1]); }
+const ROUTE_A = NODE_LIST.slice(0, NODE_LIST.findIndex(r=>r[0]==='fork')+1).map(r=>r[0]);
+const ids = NODE_LIST.map(r=>r[0]);
+const sliceIds = (from, to) => ids.slice(ids.indexOf(from), ids.indexOf(to)+1);
+linkSeq(ROUTE_A);
+linkSeq(['fork', ...sliceIds('alps','plane3'), 'liberty']);
+linkSeq(['fork', ...sliceIds('boracay','w4'), 'liberty']);
+linkSeq([...sliceIds('liberty','card5'), 'home']);
+const FORK_OPTIONS = { alps:'mountain', boracay:'sea' };
+
+const WEATHER = {
+  1:{name:'비',emoji:'🌧️',move:-1,text:'비가 와요! 1칸 뒤로'},
+  2:{name:'맑음',emoji:'🌤️',move:2,text:'맑아요! 2칸 앞으로'},
+  3:{name:'눈',emoji:'❄️',move:0,skip:true,text:'눈이 펑펑! 한 번 쉬어요'},
+  4:{name:'소나기',emoji:'⛈️',move:-2,text:'소나기! 2칸 뒤로'},
+  5:{name:'흐림',emoji:'☁️',move:1,text:'구름이 꼈어요. 1칸 앞으로'},
+  6:{name:'해',emoji:'☀️',move:2,text:'해가 쨍쨍! 2칸 앞으로'},
+};
+// 기아 야구장에 도착하면 굴리는 야구 주사위
+const BASEBALL = {
+  1:{type:'hr'},2:{type:'hr'},3:{type:'k'},4:{type:'k'},5:{type:'foul'},6:{type:'foul'},
+};
+// 보너스 미션 카드 (상대가 판정)
+const CARDS = [
+  {emoji:'🐶',text:'동물 소리 3개 흉내 내기',move:1},
+  {emoji:'🌍',text:'나라 이름 3개 말하기',move:2},
+  {emoji:'🦩',text:'한 발로 서서 5초 버티기',move:1},
+  {emoji:'✊',text:'상대와 가위바위보! 이기면 성공',move:2},
+  {emoji:'👋',text:'"안녕"을 다른 나라 말로 2개 말하기 (헬로, 곤니치와…)',move:2},
+  {emoji:'✈️',text:'두 팔을 쫙 펴고 비행기처럼 제자리 한 바퀴 돌기',move:1},
+  {emoji:'🍜',text:'여행 가서 먹고 싶은 음식 3개 말하기',move:1},
+  {emoji:'👏',text:'박수 10번 빠르게 치기',move:1},
+  {emoji:'🌈',text:'무지개 색깔 3개 말하기',move:1},
+  {emoji:'🙈',text:'눈 감고 10까지 세기',move:1},
+  {emoji:'🎁',text:'행운 카드! 미션 없이 바로 2칸 앞으로',move:2,free:true},
+  {emoji:'🤸',text:'제자리에서 점프 5번 하기',move:1},
+];
+
+function newPlayer(name, emoji, color){ return {name, emoji, color, hist:['home'], skip:0, pending:null, done:false, path:null}; }
+function posOf(p){ return p.hist[p.hist.length-1]; }
+
+// h(훅): roll(p, kind) → 1~6, choosePath(p) → 'alps'|'boracay', judge(p, title, text) → true/false,
+//        step(p, nodeId), say(p, text, emoji), drawCard(p) → card
+async function stepForward(g, p, n){
+  for(let i=0;i<n;i++){
+    const cur = NODES[posOf(p)];
+    let nx = cur.next[0];
+    if(cur.next.length > 1){ nx = await g.h.choosePath(p); p.path = FORK_OPTIONS[nx]; }
+    p.hist.push(nx);
+    await g.h.step(p, nx);
+    if(nx === 'home'){ p.done = true; return true; }
+  }
+  return false;
+}
+async function stepBack(g, p, n){
+  for(let i=0;i<n && p.hist.length>1;i++){ p.hist.pop(); await g.h.step(p, posOf(p)); }
+}
+function other(g, p){ return g.players[0] === p ? g.players[1] : g.players[0]; }
+
+async function takeTurn(g, p){
+  if(p.skip > 0){ p.skip--; await g.h.say(p, `${p.name}은(는) 이번 차례에 쉬어요. 💤`, '💤', 'rest'); return; }
+  const mode = p.pending; p.pending = null;
+  let dice, steps;
+  if(mode === 'hotel'){
+    const a = await g.h.roll(p,'hotel1'); const b = await g.h.roll(p,'hotel2');
+    dice = a + b; steps = dice;
+    await g.h.say(p, `호텔에서 푹 쉬었어요! ${a} + ${b} = ${steps}칸 가요.`, '🏨');
+  } else {
+    const r = await g.h.roll(p, mode || 'normal'); dice = r;
+    if(mode === 'kia'){ steps = r % 2 === 0 ? 3 : 1; await g.h.say(p, `야구 보고 왔어요! ${r}은(는) ${r%2===0?'짝수라서 3칸':'홀수라서 1칸'} 앞으로.`, '⚾'); }
+    else if(mode === 'sports'){ steps = r + 3; await g.h.say(p, `경기 보고 힘이 났어요! ${r} + 3 = ${steps}칸 가요.`, '📺'); }
+    else steps = r;
+  }
+  if(await stepForward(g, p, steps)) return;
+  await applySpace(g, p, dice);
+}
+
+async function applySpace(g, p, dice){
+  const n = NODES[posOf(p)];
+  switch(n.kind){
+    case 'fwd':
+      await g.h.say(p, `${n.name}! ${n.val}칸 앞으로 가요.`, n.emoji);
+      await stepForward(g, p, n.val); break;
+    case 'back':
+      await g.h.say(p, `${n.name}! ${n.val}칸 뒤로 가요.`, n.emoji);
+      await stepBack(g, p, n.val); break;
+    case 'mission': {
+      const ok = await g.h.judge(p, `${n.name} 미션`, n.mission, `성공하면 ${n.val}칸 앞으로!`, n.emoji);
+      if(ok){ await g.h.say(p, `미션 성공! ${n.val}칸 앞으로.`, '⭐'); await stepForward(g, p, n.val); }
+      else await g.h.say(p, '아쉬워요. 다음에 또 해 봐요!', '🙂');
+      break; }
+    case 'restMission': {
+      const ok = await g.h.judge(p, `${n.name} 경치 구경`, n.mission, '성공하면 안 쉬고, 실패하면 한 번 쉬어요.', n.emoji);
+      if(ok) await g.h.say(p, '미션 성공! 쉬지 않고 바로 출발해요.', '⭐');
+      else { p.skip = 1; await g.h.say(p, `${n.name} 경치가 너무 좋아서 한 번 쉬어요.`, '💤'); }
+      break; }
+    case 'rest': p.skip = 1; await g.h.say(p, `${n.name}! 한 번 쉬어요.`, n.emoji); break;
+    case 'hotel': p.skip = 1; p.pending = 'hotel'; await g.h.say(p, '호텔 1박 2일! 한 번 쉬고, 다음엔 주사위를 2번 굴려요.', '🏨'); break;
+    case 'kia': {
+      const b = await g.h.roll(p, 'baseball'); const ev = BASEBALL[b];
+      p.skip = 1; p.pending = 'kia';
+      if(ev.type === 'hr'){ await g.h.say(p, '김도영 홈런! 딱~! 1칸 앞으로!', '💥'); await stepForward(g, p, 1); }
+      else if(ev.type === 'k'){ const o = other(g,p); o.skip += 1; await g.h.say(p, `양현종 삼진! 슝~ ${o.name}이(가) 한 번 쉬어요.`, '🔥'); }
+      else await g.h.say(p, '파울~ 아무 일도 없었어요.', '🧤');
+      await g.h.say(p, '야구 보느라 한 번 쉬어요. 다음엔 짝수면 3칸, 홀수면 1칸!', '⚾');
+      break; }
+    case 'sports': p.skip = 1; p.pending = 'sports'; await g.h.say(p, `${n.name} 구경! 한 번 쉬고, 다음엔 주사위 + 3칸!`, n.emoji); break;
+    case 'weather': {
+      const w = WEATHER[await g.h.roll(p, 'weather')];
+      await g.h.say(p, w.text, w.emoji);
+      if(w.skip) p.skip = 1;
+      else if(w.move > 0) await stepForward(g, p, w.move);
+      else await stepBack(g, p, -w.move);
+      break; }
+    case 'alaska': {
+      const d = await g.h.roll(p, 'igloo');
+      const s = d >= 4 ? d * 2 : d + dice;
+      await g.h.say(p, d >= 4 ? `이글루 완성! ${d} × 2 = ${s}칸 앞으로!` : `이글루가 조금 작아요. ${d} + ${dice} = ${s}칸 앞으로!`, '🧊');
+      await stepForward(g, p, s); break; }
+    case 'card': {
+      const c = await g.h.drawCard(p);
+      let ok = true;
+      if(!c.free) ok = await g.h.judge(p, '보너스 미션 카드', c.text, `성공하면 ${c.move}칸 앞으로!`, c.emoji);
+      if(ok){ await g.h.say(p, `${c.free ? '행운!' : '카드 미션 성공!'} ${c.move}칸 앞으로.`, c.emoji); await stepForward(g, p, c.move); }
+      else await g.h.say(p, '아쉬워요. 다음 카드는 성공할 거예요!', '🙂');
+      break; }
+  }
+}
+</script>
+
+<!-- ===================== 화면 ===================== -->
+<script>
+const CHARS = ['🐯','🐰','🐻','🐧','🦊','🐼'];
+const COLORS = ['#E63946','#1D6FD8'];
+const KIND_STYLE = {
+  home:['#FFD166',''], fork:['#FF9F1C','갈림'], fwd:['#3BB273','▲'], back:['#E15554','▼'],
+  mission:['#F2C14E','⭐'], restMission:['#B6A6E9','⭐💤'], rest:['#8E7DC9','💤'],
+  hotel:['#F49AC2','🛏'], kia:['#4D9DE0','📺'], sports:['#4D9DE0','📺'],
+  weather:['#2EC4B6','🎲'], alaska:['#9AD1F5','🎲'], card:['#F7807B','🃏'],
+};
+const $ = s => document.querySelector(s);
+const SAVE_KEY = 'world-travel-save-v2';
+const FAST = /[?&]fast/.test(location.search);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, FAST ? Math.min(ms, 5) : (reduced ? ms * .5 : ms)));
+let G = null, sound = true;
+
+/* ---------- 소리 ---------- */
+let actx = null;
+function beep(freq=660, dur=.08, type='sine', vol=.08){
+  if(!sound || FAST) return;
+  try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(), gn = actx.createGain();
+    o.type = type; o.frequency.value = freq; gn.gain.value = vol;
+    o.connect(gn); gn.connect(actx.destination); o.start();
+    gn.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + dur); o.stop(actx.currentTime + dur);
+  }catch(e){}
+}
+const tada = () => [523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle',.1), i*120));
+
+/* ---------- 칸 설명 ---------- */
+function describe(n){
+  switch(n.kind){
+    case 'home': return '여기서 출발해요. 세계를 한 바퀴 돌고 먼저 돌아오면 이겨요! (딱 맞지 않아도 지나가면 도착)';
+    case 'fork': return '갈림길! 산길(보물상자 🎁)과 바다길(날씨 주사위 🌦️) 중에 골라요.';
+    case 'fwd': return `${n.val}칸 앞으로 가요.`;
+    case 'back': return `${n.val}칸 뒤로 가요.`;
+    case 'mission': return `미션: ${n.mission}\n상대가 "성공!" 하면 ${n.val}칸 앞으로.`;
+    case 'restMission': return `경치가 좋아서 한 번 쉬어요.\n하지만 미션 "${n.mission}"에 성공하면 안 쉬어요!`;
+    case 'rest': return '구경하느라 한 번 쉬어요.';
+    case 'hotel': return '호텔 1박 2일! 한 번 쉬고, 다음 차례엔 주사위를 2번 굴려서 더해요.';
+    case 'kia': return '야구 주사위를 굴려요! 1·2 김도영 홈런(1칸 앞으로), 3·4 양현종 삼진(상대가 한 번 쉬기), 5·6 파울.\n그리고 야구 보느라 한 번 쉬고, 다음 차례엔 짝수면 3칸, 홀수면 1칸.';
+    case 'sports': return '경기 구경하느라 한 번 쉬어요. 다음 차례엔 주사위 숫자 + 3칸!';
+    case 'weather': return '날씨 주사위를 굴려요!\n1 비 -1 · 2 맑음 +2 · 3 눈 쉬기 · 4 소나기 -2 · 5 흐림 +1 · 6 해 +2';
+    case 'alaska': return '이글루 짓기! 주사위를 한 번 더 굴려요.\n4 이상: 그 숫자 × 2칸. 3 이하: 그 숫자 + 여기 올 때 주사위 숫자.';
+    case 'card': return '보너스 미션 카드를 뽑아요! 성공하면 앞으로 가요.';
+  }
+}
+
+/* ---------- 보드 그리기 ---------- */
+const CELL = 100, NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs={}, parent){ const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); if(parent) parent.appendChild(e); return e; }
+let PORTRAIT = false;
+function cxy(n){ return PORTRAIT ? [n.y, n.x] : [n.x, n.y]; }
+function center(id){ const [x,y] = cxy(NODES[id]); return [x*CELL + CELL/2, y*CELL + CELL/2]; }
+function R(x,y,w,h){ return PORTRAIT ? {x:y,y:x,width:h,height:w} : {x,y,width:w,height:h}; }
+function drawBoard(){
+  const svg = $('#board'); svg.innerHTML = '';
+  PORTRAIT = innerWidth < innerHeight * 0.8;
+  svg.setAttribute('viewBox', PORTRAIT ? '-10 -10 1020 1320' : '-10 -10 1320 1020');
+  // 길 띠
+  el('rect',{...R(105,2,1190,96),rx:30,fill:'#E9D8B9'},svg);
+  el('rect',{...R(205,102,990,96),rx:30,fill:'#BFE6F5'},svg);
+  // 연결선
+  const lines = el('g',{stroke:'#C9B79C','stroke-width':14,'stroke-linecap':'round',fill:'none'},svg);
+  for(const id in NODES) for(const nx of NODES[id].next){ const [x1,y1]=center(id),[x2,y2]=center(nx); el('line',{x1,y1,x2,y2},lines); }
+  // 가운데
+  const mid = el('g',{},svg);
+  if(PORTRAIT){ el('rect',{...R(115,612,1070,276),rx:40,fill:'#fff',opacity:.75},mid); const e = el('text',{x:750,y:700,'text-anchor':'middle','font-size':120},mid); e.textContent = '🌏'; const e2 = el('text',{x:750,y:830,'text-anchor':'middle','font-size':34,'font-weight':900,fill:'#2B2D42'},mid); e2.textContent = '세계 여행'; const e3 = el('text',{x:750,y:900,'text-anchor':'middle','font-size':24,'font-weight':700,fill:'#6B6F80'},mid); e3.textContent = '칸을 누르면 설명!'; }
+  else {
+  el('rect',{x:115,y:612,width:1070,height:276,rx:40,fill:'#fff',opacity:.75},mid);
+  const t = (txt,x,y,size,weight=900,fill='#2B2D42') => { const e = el('text',{x,y,'text-anchor':'middle','font-size':size,'font-weight':weight,fill},mid); e.textContent = txt; return e; };
+  t('🌏 세계 여행 보드게임',650,675,50);
+  t('갈림길에서 ⛰️ 산길(위) 또는 🌊 바다길(아래)을 골라요',650,712,24,700,'#6B6F80');
+  const legend = [['▲','#3BB273','앞으로'],['▼','#E15554','뒤로'],['⭐','#F2C14E','미션'],['💤','#8E7DC9','쉬기'],['📺','#4D9DE0','경기 구경'],['🎲','#2EC4B6','날씨'],['🃏','#F7807B','카드']];
+  legend.forEach(([s,c,l],i)=>{ const x = 200 + i*150; el('rect',{x:x-60,y:730,width:120,height:56,rx:14,fill:c},mid); t(s,x,770,28,900,'#fff'); t(l,x,815,22,800); });
+  t('칸을 누르면 설명이 나와요 👆',650,860,24,700,'#6B6F80');
+  }
+  // 칸
+  for(const id in NODES){
+    const n = NODES[id], [fill, badge] = KIND_STYLE[n.kind];
+    const g = el('g',{class:'tile',tabindex:0,role:'button','aria-label':`${n.name}: ${describe(n)}`,'data-id':id},svg);
+    const [gx, gy] = cxy(n);
+    el('rect',{class:'base',x:gx*CELL+4,y:gy*CELL+4,width:CELL-8,height:CELL-8,rx:18,fill},g);
+    const em = el('text',{x:gx*CELL+50,y:gy*CELL+58,'text-anchor':'middle','font-size':40},g); em.textContent = n.emoji;
+    const lb = el('text',{class:'lbl',x:gx*CELL+50,y:gy*CELL+88,'text-anchor':'middle'},g);
+    const SHORT = {'기아 챔피언스 필드':'기아 야구장','알래스카 이글루':'알래스카','자유의 여신상':'여신상','프리미어 리그':'프리미어리그','팬케이크 맛집':'팬케이크','김치찌개 맛집':'김치찌개','캐나다 오로라':'오로라','파리 에펠탑':'에펠탑','제주 귤 따기':'귤 따기'};
+    let short = SHORT[n.name] || n.name;
+    if(short.length > 6) lb.setAttribute('font-size', 12);
+    lb.textContent = short;
+    const b = n.kind==='fwd' ? `▲${n.val}` : n.kind==='back' ? `▼${n.val}` : badge;
+    if(b){ const bt = el('text',{class:'badge',x:gx*CELL+10,y:gy*CELL+24},g); bt.textContent = b; }
+    g.addEventListener('click', () => showInfo(id));
+    g.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); showInfo(id); } });
+  }
+  el('g',{id:'toks'},svg);
+  el('g',{id:'hi'},svg);
+}
+function drawTokens(){
+  const g = $('#toks'); if(!g) return;
+  G.players.forEach((p,i)=>{
+    let t = document.getElementById('tok'+i);
+    if(!t){ t = el('g',{id:'tok'+i,class:'tok'},g); el('circle',{r:26,fill:p.color,stroke:'#fff','stroke-width':4},t); const e = el('text',{'text-anchor':'middle',y:11,'font-size':30},t); e.textContent = p.emoji; }
+    const [x,y] = center(posOf(p)); const same = posOf(G.players[0]) === posOf(G.players[1]);
+    const dx = same ? (i ? 18 : -18) : 0, dy = same ? (i ? 8 : -8) : -6;
+    t.style.transform = `translate(${x+dx}px, ${y+dy}px)`;
+    t.classList.toggle('cur', i === G.cur);
+  });
+  g.appendChild(document.getElementById('tok'+G.cur)); // 지금 차례 말이 위로
+}
+
+/* ---------- 주사위 그림 ---------- */
+const PIPS = {1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]]};
+function dieHTML(n, kind){
+  if(kind === 'weather'){ const w = WEATHER[n]; return `<div style="text-align:center"><div style="font-size:46px">${w.emoji}</div><div style="font-weight:900">${n} ${w.name}</div></div>`; }
+  const col = kind==='baseball' ? '#4D9DE0' : kind==='igloo' ? '#3A86C8' : (G ? G.players[G.cur].color : '#333');
+  return `<svg viewBox="0 0 100 100" width="80" height="80" aria-label="주사위 ${n}"><rect x="4" y="4" width="92" height="92" rx="20" fill="#fff" stroke="${col}" stroke-width="7"/>${PIPS[n].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="${col}"/>`).join('')}</svg>`;
+}
+
+/* ---------- 패널 ---------- */
+function setMsg(t){ $('#msg').textContent = t; }
+function renderPanel(){
+  const p = G.players[G.cur];
+  $('#whoPill').textContent = `${p.emoji} ${p.name}`; $('#whoPill').style.background = p.color;
+  $('#turnText').textContent = '차례예요';
+  $('#status').innerHTML = G.players.map(q => {
+    const tags = []; if(q.skip) tags.push('💤 쉬는 중'); if(q.pending==='hotel') tags.push('🏨 다음엔 주사위 2번'); if(q.pending==='kia') tags.push('⚾ 다음엔 짝3·홀1'); if(q.pending==='sports') tags.push('📺 다음엔 +3');
+    return `<span style="color:${q.color};font-weight:800">${q.emoji} ${q.name}: ${NODES[posOf(q)].name}${tags.length?' · '+tags.join(' · '):''}</span>`;
+  }).join('<br>');
+}
+let mainResolve = null;
+function waitMain(label){
+  const b = $('#mainBtn'); b.textContent = label; b.disabled = false; b.focus({preventScroll:true});
+  return new Promise(r => mainResolve = () => { b.disabled = true; mainResolve = null; r(); });
+}
+$('#mainBtn').addEventListener('click', () => { if(mainResolve){ beep(440); mainResolve(); } });
+
+/* ---------- 모달 ---------- */
+function modal({em='', who='', title='', body='', buttons=[], html=false}){
+  $('#mEm').textContent = em; $('#mWho').textContent = who; $('#mTitle').textContent = title;
+  if(html) $('#mBody').innerHTML = body; else { $('#mBody').innerHTML = ''; body.split('\n').forEach(line => { const pp = document.createElement('p'); pp.textContent = line; $('#mBody').appendChild(pp); }); }
+  $('#modalBox').classList.toggle('rules', !!html && title.includes('규칙'));
+  const box = $('#modalBtns'); box.innerHTML = '';
+  $('#modal').classList.add('on');
+  return new Promise(res => {
+    buttons.forEach(([label, val, cls]) => { const b = document.createElement('button'); b.textContent = label; if(cls) b.className = cls; b.onclick = () => { $('#modal').classList.remove('on'); res(val); }; box.appendChild(b); });
+    box.querySelector('button')?.focus({preventScroll:true});
+  });
+}
+function showInfo(id){ const n = NODES[id]; modal({em:n.emoji, title:n.name, body:describe(n), buttons:[['알겠어요!',1]]}); }
+const RULES_HTML = `
+<h4>🎯 목표</h4><ul><li>2명이 집에서 출발해 세계를 한 바퀴 돌아요. 먼저 집에 돌아오면 이겨요!</li><li>집에 딱 맞게 안 와도, 지나가면 도착이에요.</li></ul>
+<h4>🎲 차례</h4><ul><li>주사위를 굴려 숫자만큼 가요. 도착한 칸의 일을 해요.</li><li>칸 효과로 움직여서 도착한 칸은 아무 일도 없어요. (한 번만!)</li><li>칸을 누르면 언제든 설명이 나와요.</li></ul>
+<h4>칸 종류</h4><ul>
+<li>▲ 비행기 +5 · 배 +3 · 기차 +2 · 맛집 +1 · 알프스 스키 +2 · 보물상자 +1 · 뉴욕 홈런 +3</li>
+<li>▼ 소나기 -1 · 눈사태 -2 · 길 잃음 -2</li>
+<li>⭐ 명소 미션: 상대가 "성공!" 하면 앞으로 (귤 따기는 +2)</li>
+<li>⭐💤 뱀사골·몰디브·라우터브루넨: 경치 보느라 한 번 쉬어요. 미션 성공하면 안 쉬어요.</li>
+<li>💤 도쿄 초밥 · 파리 에펠탑 · 캐나다 오로라: 한 번 쉬어요.</li>
+<li>🏨 호텔 1박 2일: 한 번 쉬고, 다음엔 주사위 2번!</li>
+<li>⚾ 기아 야구장: 야구 주사위! 1·2 홈런 +1, 3·4 삼진(상대 한 번 쉬기), 5·6 파울. 그리고 한 번 쉬고, 다음엔 짝수 3칸·홀수 1칸.</li>
+<li>📺 아시안 게임 · 프리미어 리그 · WBC · 올림픽: 한 번 쉬고, 다음엔 주사위 + 3칸!</li>
+<li>🔀 갈림길: ⛰️ 산길(보물상자) 또는 🌊 바다길(날씨 주사위)</li>
+<li>🌦️ 날씨: 1 비 -1 · 2 맑음 +2 · 3 눈 쉬기 · 4 소나기 -2 · 5 흐림 +1 · 6 해 +2</li>
+<li>🧊 알래스카 이글루: 주사위 한 번 더! 4 이상이면 ×2, 3 이하면 + 올 때 주사위 숫자</li>
+<li>🃏 보너스 카드: 카드 미션을 하고 성공하면 앞으로!</li></ul>`;
+function showRules(){ return modal({em:'📖', title:'게임 규칙', body:RULES_HTML, html:true, buttons:[['알겠어요!',1]]}); }
+$('#rulesBtn').onclick = showRules; $('#rulesBtn0').onclick = showRules;
+$('#soundBtn').onclick = () => { sound = !sound; $('#soundBtn').textContent = sound ? '🔊' : '🔇'; };
+
+/* ---------- 엔진과 화면을 잇는 훅 ---------- */
+const ROLL_LABEL = { normal:'🎲 주사위 굴리기', hotel1:'🎲 첫 번째 주사위', hotel2:'🎲 두 번째 주사위', kia:'🎲 주사위 (짝수 3칸·홀수 1칸)', sports:'🎲 주사위 (+3칸)', weather:'🌦️ 날씨 주사위 굴리기', igloo:'🧊 이글루 주사위 굴리기', baseball:'⚾ 야구 주사위 굴리기' };
+const UI_HOOKS = {
+  async roll(p, kind){
+    if(kind === 'weather') setMsg('바다 위 날씨는 어떨까요?'); else if(kind === 'igloo') setMsg('알래스카! 이글루를 지어요.'); else if(kind === 'baseball') setMsg('기아 경기 시작! 무슨 일이 생길까요?');
+    await waitMain(ROLL_LABEL[kind] || ROLL_LABEL.normal);
+    const n = 1 + Math.floor(Math.random()*6);
+    const box = $('#dieBox');
+    if(!reduced && !FAST){ box.classList.add('rolling'); for(let i=0;i<7;i++){ box.innerHTML = dieHTML(1+Math.floor(Math.random()*6), kind); beep(300+i*40,.04,'square',.03); await wait(70); } box.classList.remove('rolling'); }
+    box.innerHTML = dieHTML(n, kind); beep(880,.1);
+    if(kind === 'normal') setMsg(`${n}! ${n}칸 가요.`);
+    await wait(350);
+    return n;
+  },
+  async step(p, id){ drawTokens(); renderPanel(); beep(520,.05,'triangle',.05); await wait(260); },
+  async say(p, text, emoji, kind){
+    setMsg(`${emoji||''} ${text}`); renderPanel();
+    if(kind === 'rest'){ await waitMain('👉 다음 사람'); return; }
+    await wait(1100);
+  },
+  async choosePath(p){
+    return modal({em:'🔀', who:`${p.emoji} ${p.name}`, title:'갈림길이에요! 어디로 갈까요?', body:'⛰️ 산길: 알프스·마테호른, 보물상자 🎁가 있어요.\n🌊 바다길: 보라카이·몰디브·하와이, 날씨 주사위 🌦️를 굴려요.', buttons:[['⛰️ 산길','alps','ok'],['🌊 바다길','boracay','ok']]});
+  },
+  async judge(p, title, text, reward, emoji){
+    const o = G.players[0] === p ? G.players[1] : G.players[0];
+    beep(700,.12,'triangle');
+    const r = await modal({em:emoji, who:`${p.emoji} ${p.name}의 미션`, title, body:`${text}\n${reward}\n👀 ${o.emoji} ${o.name}이(가) 보고 판정해 주세요!`, buttons:[['⭕ 성공!',true,'ok'],['❌ 아쉬워',false,'no']]});
+    if(r) tada();
+    return r;
+  },
+  async drawCard(p){
+    if(!G.deck || !G.deck.length) G.deck = shuffle([...CARDS.keys()]);
+    const c = CARDS[G.deck.pop()];
+    await modal({em:'🃏', who:`${p.emoji} ${p.name}`, title:'보너스 카드를 뽑아요!', body:'카드를 뒤집어 볼까요?', buttons:[['🃏 카드 뽑기',1,'ok']]});
+    return c;
+  },
+};
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+
+/* ---------- 저장 ---------- */
+function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify({players:G.players, cur:G.cur, deck:G.deck})); }catch(e){} }
+function loadSave(){ try{ const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.players && !s.players.some(p=>p.done) ? s : null; }catch(e){ return null; } }
+function clearSave(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+
+/* ---------- 게임 흐름 ---------- */
+async function play(){
+  drawBoard(); drawTokens(); renderPanel(); $('#dieBox').innerHTML = dieHTML(1);
+  const runId = G.runId = Math.random();
+  while(true){
+    const p = G.players[G.cur];
+    renderPanel(); drawTokens();
+    if(!p.skip) setMsg(p.pending ? '특별한 주사위 차례예요!' : '주사위를 굴려요!');
+    await takeTurn(G, p);
+    if(G.runId !== runId) return;
+    if(p.done){ clearSave(); await win(p); return; }
+    G.cur = 1 - G.cur; save();
+  }
+}
+async function win(p){
+  tada(); setMsg(`🎉 ${p.name} 도착! 세계 여행 성공!`);
+  const c = document.createElement('div'); c.className = 'confetti';
+  for(let i=0;i<60;i++){ const k = document.createElement('i'); k.style.left = Math.random()*100+'%'; k.style.background = ['#E63946','#FFD166','#06D6A0','#1D6FD8','#FF9F1C'][i%5]; k.style.animationDelay = Math.random()*1.2+'s'; c.appendChild(k); }
+  document.body.appendChild(c); setTimeout(()=>c.remove(), 4500);
+  const again = await modal({em:'🏆', title:`${p.emoji} ${p.name} 승리!`, body:'세계 한 바퀴를 돌고 집에 먼저 왔어요!\n정말 멋진 여행이었어요. 🌏', buttons:[['🔁 다시 하기',1,'ok'],['🏠 처음 화면',0]]});
+  if(again){ G.players.forEach(q=>{ q.hist=['home']; q.skip=0; q.pending=null; q.done=false; q.path=null; }); G.cur = 0; play(); }
+  else show('setup');
+}
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+
+/* ---------- 시작 화면 ---------- */
+const picks = [0, 1];
+document.querySelectorAll('.pick').forEach(box => {
+  const i = +box.dataset.p, row = box.querySelector('.row');
+  CHARS.forEach((c, k) => { const b = document.createElement('button'); b.textContent = c; b.setAttribute('aria-label', `캐릭터 ${c}`); if(k === picks[i]) b.classList.add('sel');
+    b.onclick = () => { if(picks[1-i] === k) return; picks[i] = k; row.querySelectorAll('button').forEach((x,j)=>x.classList.toggle('sel', j===k)); beep(600); };
+    row.appendChild(b); });
+});
+$('#startBtn').onclick = () => {
+  const names = [...document.querySelectorAll('.pick input')].map((inp,i) => inp.value.trim() || `${i+1}번 여행자`);
+  G = { players: [0,1].map(i => newPlayer(names[i], CHARS[picks[i]], COLORS[i])), cur:0, deck:null, h:UI_HOOKS };
+  clearSave(); show('game'); play();
+};
+$('#resumeBtn').onclick = () => { const s = loadSave(); if(!s) return; G = { players:s.players, cur:s.cur, deck:s.deck, h:UI_HOOKS }; show('game'); play(); };
+$('#homeBtn').onclick = async () => {
+  const ok = await modal({em:'🏠', title:'처음 화면으로 갈까요?', body:'지금 게임은 저장돼서 "이어하기"로 다시 할 수 있어요.', buttons:[['네',1,'ok'],['아니요',0,'no']]});
+  if(ok){ if(G) G.runId = null; if(mainResolve){ const r = mainResolve; mainResolve = null; } show('setup'); $('#resumeBtn').style.display = loadSave() ? '' : 'none'; }
+};
+if(loadSave()) $('#resumeBtn').style.display = '';
+let lastPortrait = null;
+addEventListener('resize', () => { const pt = innerWidth < innerHeight * 0.8; if(G && $('#game').classList.contains('on') && pt !== PORTRAIT){ drawBoard(); drawTokens(); } });
+</script>
+</body>
+</html>
