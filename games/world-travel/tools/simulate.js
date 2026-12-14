@@ -52,6 +52,8 @@ const fmt = r => { const m = r.secs.map(s => s / 60); return `평균 ${avg(m).to
     const r = await simulate({players: 2, diff});
     console.log(`2명 ${diff}: ${fmt(r)}, 먼저 하는 사람 승률 ${(100 * r.wins[0] / GAMES).toFixed(1)}%`);
   }
+  const solo = await simulate({players: 1});
+  console.log(`혼자 자유 여행: ${fmt(solo)}`);
   for(const players of [3, 4]){
     const r = await simulate({players});
     console.log(`${players}명 normal: ${fmt(r)}, 자리별 승률 ${r.wins.map(w => (100 * w / GAMES).toFixed(0) + '%').join(' / ')}`);
