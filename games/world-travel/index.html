@@ -64,6 +64,7 @@ h1,h2,h3{font-family:var(--title);font-weight:400;margin:0}
 .prow .chars button.sel{outline:4px solid currentColor;outline-offset:1px}
 .prow input{font:inherit;font-weight:700;font-size:16px;padding:9px 12px;border-radius:12px;border:2px solid #DDE3EE;width:100%;margin-top:6px;color:var(--ink);user-select:text;-webkit-user-select:text}
 .solo{margin:6px 2px 0;font-weight:800;color:#1E6E8A;background:#E6F7FF;border-radius:14px;padding:10px 12px;line-height:1.45}
+.recline{font-family:var(--body);font-size:17px;font-weight:900;color:#B05A00;margin-top:4px}
 .prow .cpu{font-weight:700;color:var(--muted);margin-top:6px}
 .go{display:block;width:100%;margin-top:18px;font-size:28px;min-height:64px;background:linear-gradient(180deg,#FFC93C,#FF9F1C);color:#3B2600;box-shadow:0 6px 0 #D97E00}
 .sub{display:flex;gap:8px;margin-top:10px}
@@ -1229,10 +1230,15 @@ async function win(p){
   const maxS = Math.max(...G.players.map(q=>q.stamps.length));
   const solo = G.players.length === 1;
   const title = solo ? `세계 여행 완주! ${p.turns||0}번 만에 집에 왔어요` : G.opts.team ? `${TEAMS[p.team].emoji} ${TEAMS[p.team].name} 승리!` : `${josa(p.name,'이/가')} 이겼어요!`;
+  let rec = '';
+  if(solo){ const key = 'world-travel-solo-best-v1:' + G.opts.diff, best = +lsGet(key) || 0, t = p.turns || 0;
+    if(!best || t < best){ lsSet(key, t); rec = best ? `🎉 신기록! 예전 최고는 ${best}번이었어요` : '🏁 첫 기록이에요! 다음엔 더 빨리 와 볼까요?'; }
+    else rec = `🏁 내 최고 기록: ${best}번 만에 집에 오기`; }
   const C = $('#ceremony');
   C.querySelector('.hero').style.background = COLORS[p.ci].c; C.querySelector('.hero').textContent = p.emoji;
   const hero = C.querySelector('.hero'); hero.style.animation = 'none'; void hero.offsetWidth; hero.style.animation = '';
   C.querySelector('.ctitle').textContent = '🏆 ' + title;
+  if(rec){ const r = document.createElement('div'); r.className = 'recline'; r.textContent = rec; C.querySelector('.ctitle').appendChild(r); }
   const teamSum = G.opts.team ? `<p class="teamsum">${TEAMS.map((t,k)=>`${t.emoji} ${t.name} 도장 ${G.players.filter(q=>q.team===k).reduce((a,q)=>a+q.stamps.length,0)}개`).join(' · ')}</p>` : '';
   C.querySelector('.clist').innerHTML = `<p style="margin:0;font-weight:900;color:var(--muted);text-align:center">${solo ? '모은 여행 도장을 하나씩 볼까요? 🛂' : '세계 한 바퀴 성공! 이제 도장 왕 시상식이에요 👑'}</p>` + order.map((q,i)=>{
     const rank = G.opts.team ? (q.team===p.team ? '🏆' : '') : (i===0 ? '🏆' : i+1);
