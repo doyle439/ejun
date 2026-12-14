@@ -152,6 +152,10 @@ h1,h2,h3{font-family:var(--title);font-weight:400;margin:0}
 #scene .title .e{font-size:clamp(26px,4vw,40px)}
 #scene .title h3{font-size:clamp(24px,4.2vw,40px);line-height:1}
 #scene .title small{display:block;font-weight:900;color:var(--muted);font-size:clamp(12px,1.6vw,15px)}
+#scene .fact .gift{display:block;margin-top:4px;color:#B05A00}
+.bag{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:6px 0}
+.bag div{background:#FFF6E0;border:2px solid #F2C14E;border-radius:14px;padding:6px 4px;text-align:center;font-weight:800;font-size:13px;line-height:1.25}
+.bag b{display:block;font-size:30px}
 #scene .fact{position:absolute;left:3%;right:3%;bottom:4%;background:rgba(255,255,255,.95);border-radius:16px;padding:10px 16px;font-weight:900;font-size:clamp(14px,2.2vw,20px);box-shadow:0 6px 18px rgba(0,0,0,.2)}
 #scene .stamp{position:absolute;right:4%;top:6%;width:clamp(90px,15vw,140px);aspect-ratio:1;border-radius:50%;border:6px double #D62828;color:#D62828;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--title);font-size:clamp(14px,2.2vw,20px);line-height:1.1;text-align:center;background:rgba(255,255,255,.85);transform:rotate(-14deg) scale(0);animation:stamp .35s cubic-bezier(.3,1.8,.5,1) .9s forwards}
 #scene .stamp b{font-size:clamp(26px,4vw,40px);font-weight:400}
@@ -307,7 +311,7 @@ h1,h2,h3{font-family:var(--title);font-weight:400;margin:0}
     <div id="bar"><button id="chBtn">🔥 도전 미션<small>성공하면 주사위 2번!</small></button><button id="mainBtn">🎲 주사위 굴리기</button></div>
     <div id="tools">
       <button id="camBtn" aria-label="보드 전체 보기">🔍<span>전체 보기</span></button>
-      <button id="passBtn" aria-label="여행 도장">🛂<span>도장</span></button>
+      <button id="passBtn" aria-label="여행 도장과 기념품 가방">🧳<span>가방</span></button>
       <button id="rulesBtn" aria-label="규칙">📖<span>규칙</span></button>
       <button id="voiceBtn" aria-label="읽어 주기 켜기/끄기">🗣️<span>읽어 주기</span></button>
       <button id="soundBtn" aria-label="소리 켜기/끄기">🔊<span>소리</span></button>
@@ -662,6 +666,16 @@ const PLACES = {
   olympic:{sub:'스포츠 관람', fact:'전 세계 선수들이 4년마다 모이는 운동 축제예요.'},
 };
 const PLACE_IDS = Object.keys(PLACES);
+// 기념품: 명소에 딱 도착하면 도장과 함께 여행 가방에 쏙! (이준이 선택, 2026-12-14)
+const SOUV = {
+  gyeongbok:['👑','임금님 왕관 모형'], pyeongchang:['⛸️','스케이트 열쇠고리'], seorak:['🍁','단풍잎 책갈피'], kia:['⚾','사인 야구공'],
+  baemsagol:['🪨','반짝 조약돌'], tangerine:['🍊','귤 한 봉지'], hallasan:['🗿','돌하르방 인형'], tokyotower:['🗼','미니 타워 열쇠고리'],
+  sushi:['🥢','젓가락 세트'], chocolate:['🍫','초콜릿 한 상자'], alps:['🔔','소 방울'], alpski:['🎿','미니 스키'],
+  matterhorn:['🧀','스위스 치즈'], lauter:['🖼️','폭포 그림엽서'], plitvice:['🦆','오리 인형'], paris:['🥐','크루아상'],
+  boracay:['🐚','소라 껍데기'], maldives:['🤿','스노클 마스크'], hawaii:['🌺','꽃 목걸이'], liberty:['🗽','여신상 모형'],
+  homerun:['🧢','야구 모자'], aurora:['🍯','메이플 시럽'], alaska:['🐻‍❄️','북극곰 인형'], asian:['🏅','기념 메달'],
+  wbc:['🧤','야구 글러브'], epl:['🧣','응원 목도리'], olympic:['🎖️','올림픽 배지'],
+};
 
 /* ---------- 소리 ---------- */
 let actx = null;
@@ -977,7 +991,7 @@ const RULE_CARDS = [
   ['🌦️','#26C6DA','날씨 주사위','☀️ +2 · ☁️ +1 · ☔ -1 · ⛈️ -2 · ❄️ 쉬기'],
   ['🧊','#81D4FA','알래스카','4 이상 ×2, 3 이하 + 올 때 숫자'],
   ['🃏','#FF8A80','보너스 카드','카드 미션 성공하면 앞으로'],
-  ['🛂','#D62828','여행 도장','명소에 딱 도착하면 도장! 많으면 도장 왕'],
+  ['🛂','#D62828','도장·기념품','명소에 딱 도착하면 도장과 기념품! 많으면 도장 왕'],
 ];
 const RULES_HTML = `<div class="rgrid">${RULE_CARDS.map(([e,k,t,d])=>`<div style="--k:${k}"><b>${e}</b><i>${t}</i>${d}</div>`).join('')}</div><p class="hint">효과로 옮겨 간 칸에서는 또 효과가 생기지 않아요. 어려움은 집에 딱 맞게! 늦게 하는 사람은 1~3칸 앞에서 출발해요.</p>`;
 function userModal(o){ PAUSED++; return modal(o).catch(()=>{}).finally(()=>{ PAUSED = Math.max(0, PAUSED-1); }); }
@@ -1015,12 +1029,13 @@ function passportHTML(p){
   const got = p.stamps.map(id => NODES[id]);
   const todo = PLACE_IDS.filter(id => !p.stamps.includes(id));
   return (got.length ? `<div class="pass">${got.map(n=>`<div class="st"><b>${n.emoji}</b>${esc(SHORT[n.name]||n.name)}</div>`).join('')}</div>` : `<p>아직 도장이 없어요. 명소에 딱 도착해 보세요!</p>`)
+    + (got.length ? `<h4 style="margin:12px 0 0">🧳 여행 가방 · 기념품 ${got.length}개</h4><div class="bag">${got.filter(n=>SOUV[n.id]).map(n=>`<div><b>${SOUV[n.id][0]}</b>${esc(SOUV[n.id][1])}</div>`).join('')}</div>` : '')
     + `<div class="todo">아직 못 간 곳 ${todo.length}곳<br>${todo.map(id=>`<span title="${esc(NODES[id].name)}">${NODES[id].emoji}</span>`).join('')}</div>`;
 }
 function showPassport(idx = G.cur){
   const p = G.players[idx];
   const tabs = G.players.length > 1 ? `<div class="ptabs">${G.players.map((q,i)=>`<button data-i="${i}" style="${i===idx?`background:${COLORS[q.ci].c};color:#fff`:''}">${q.emoji} ${esc(q.name)}</button>`).join('')}</div>` : '';
-  const pr = userModal({em:'🛂', title:`${p.name}의 여행 도장 ${p.stamps.length}개`, body: tabs + passportHTML(p), html:true, buttons:[['닫기',1,'b-sun']]});
+  const pr = userModal({em:'🛂', title:`${p.name}의 도장과 기념품 ${p.stamps.length}개`, body: tabs + passportHTML(p), html:true, buttons:[['닫기',1,'b-sun']]});
   setTimeout(()=>document.querySelectorAll('.ptabs button').forEach(b=>b.onclick = () => { $('#mbtns button')?.click(); setTimeout(()=>showPassport(+b.dataset.i), 30); }), 80);
   return pr;
 }
@@ -1038,14 +1053,15 @@ async function arriveScene(p, n){
   S.querySelector('.title .e').textContent = n.emoji;
   S.querySelector('.title h3').textContent = `${n.name} 도착!`;
   S.querySelector('.title small').textContent = info.sub;
-  S.querySelector('.fact').textContent = '💡 ' + info.fact;
+  const gift = SOUV[n.id];
+  S.querySelector('.fact').innerHTML = '💡 ' + esc(info.fact) + (!had && gift ? `<span class="gift">🎁 기념품: ${gift[0]} ${esc(gift[1])} → 여행 가방에 쏙!</span>` : '');
   S.querySelector('.me').innerHTML = `<span class="av" style="background:${COLORS[p.ci].c}">${p.emoji}</span><b>${esc(p.name)}</b>`;
   const me = S.querySelector('.me'); me.style.animation = 'none'; void me.offsetWidth; me.style.animation = '';
   const st = S.querySelector('.stamp'); st.className = 'stamp' + (had ? ' had' : ''); st.innerHTML = had ? `<b>✔</b>이미 받은<br>도장` : `<b>${n.emoji}</b>여행 도장<br>쾅!`;
   st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
   S.classList.add('on');
   tone(660,.12,'triangle',.07); tone(990,.18,'triangle',.07,.12);
-  speak(`${n.name} 도착! ${info.fact}${had ? '' : ' 여행 도장 쾅!'}`);
+  speak(`${n.name} 도착! ${info.fact}${had ? '' : ' 여행 도장 쾅!' + (gift ? ` 기념품 ${josa(gift[1],'을/를')} 받았어요!` : '')}`);
   const run = RUN;
   setTimeout(()=>{ if(S.classList.contains('on') && !had) sfx.stamp(); }, 950);
   await new Promise((res, rej)=>{
@@ -1240,7 +1256,7 @@ async function win(p){
   C.querySelector('.ctitle').textContent = '🏆 ' + title;
   if(rec){ const r = document.createElement('div'); r.className = 'recline'; r.textContent = rec; C.querySelector('.ctitle').appendChild(r); }
   const teamSum = G.opts.team ? `<p class="teamsum">${TEAMS.map((t,k)=>`${t.emoji} ${t.name} 도장 ${G.players.filter(q=>q.team===k).reduce((a,q)=>a+q.stamps.length,0)}개`).join(' · ')}</p>` : '';
-  C.querySelector('.clist').innerHTML = `<p style="margin:0;font-weight:900;color:var(--muted);text-align:center">${solo ? '모은 여행 도장을 하나씩 볼까요? 🛂' : '세계 한 바퀴 성공! 이제 도장 왕 시상식이에요 👑'}</p>` + order.map((q,i)=>{
+  C.querySelector('.clist').innerHTML = `<p style="margin:0;font-weight:900;color:var(--muted);text-align:center">${solo ? '여행 가방을 열어 기념품을 볼까요? 🧳' : '세계 한 바퀴 성공! 이제 도장 왕 시상식이에요 👑'}</p>` + order.map((q,i)=>{
     const rank = G.opts.team ? (q.team===p.team ? '🏆' : '') : (i===0 ? '🏆' : i+1);
     return `<div class="crow" data-i="${G.players.indexOf(q)}"><span class="n">${rank}</span><span class="av" style="background:${COLORS[q.ci].c}">${q.emoji}<span class="crown">👑</span></span><span><span class="nm">${G.opts.team?TEAMS[q.team].emoji+' ':''}${esc(q.name)} <small style="color:var(--muted)">${q.done?'집 도착!':'집까지 '+remain(q)+'칸'}</small></span><span class="ss"></span></span></div>`; }).join('') + teamSum;
   C.querySelector('.cbtns').innerHTML = '';
@@ -1253,9 +1269,9 @@ async function win(p){
     for(const row of C.querySelectorAll('.crow')){
       const q = G.players[+row.dataset.i], ss = row.querySelector('.ss');
       row.classList.add('focus'); row.scrollIntoView({block:'nearest'});
-      speak(`${q.name}, 도장 ${q.stamps.length}개!`);
+      speak(`${q.name}, 도장과 기념품 ${q.stamps.length}개!`);
       await sleep(500);
-      for(const id of q.stamps){ const e = document.createElement('i'); e.textContent = NODES[id].emoji; ss.appendChild(e); sfx.stamp(); await sleep(280); }
+      for(const id of q.stamps){ const e = document.createElement('i'); e.textContent = (SOUV[id] || [NODES[id].emoji])[0]; e.title = SOUV[id] ? SOUV[id][1] : ''; ss.appendChild(e); sfx.stamp(); await sleep(280); }
       const cnt = document.createElement('b'); cnt.textContent = ` ${q.stamps.length}개`; cnt.style.marginLeft = '4px'; ss.appendChild(cnt);
       await sleep(Math.max(450, Math.min(speechLeft(), 1200)));
       row.classList.remove('focus');
